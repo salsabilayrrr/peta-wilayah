@@ -1,0 +1,319 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "A",
+        "name": "Blok A: Sekitar Gedung RW 06"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              109.7331,
+              -7.7147
+            ],
+            [
+              109.7352,
+              -7.7147
+            ],
+            [
+              109.7352,
+              -7.7128
+            ],
+            [
+              109.7331,
+              -7.7128
+            ],
+            [
+              109.7331,
+              -7.7147
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "B",
+        "name": "Blok B: Permukiman Utara Gedung RW 06"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              109.7315,
+              -7.7128
+            ],
+            [
+              109.7345,
+              -7.7128
+            ],
+            [
+              109.7345,
+              -7.7096
+            ],
+            [
+              109.7315,
+              -7.7096
+            ],
+            [
+              109.7315,
+              -7.7128
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "C",
+        "name": "Blok C: Permukiman Selatan Gedung RW 06"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              109.7331,
+              -7.7155
+            ],
+            [
+              109.7352,
+              -7.7155
+            ],
+            [
+              109.7352,
+              -7.7147
+            ],
+            [
+              109.7331,
+              -7.7147
+            ],
+            [
+              109.7331,
+              -7.7155
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "D",
+        "name": "Blok D: Kawasan Menuju Sisi Barat"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              109.7323,
+              -7.7155
+            ],
+            [
+              109.7331,
+              -7.7155
+            ],
+            [
+              109.7331,
+              -7.7128
+            ],
+            [
+              109.7323,
+              -7.7128
+            ],
+            [
+              109.7323,
+              -7.7155
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "E",
+        "name": "Blok E: Sekitar Musholla Al Hidayah RW 06"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              109.7302,
+              -7.7155
+            ],
+            [
+              109.7323,
+              -7.7155
+            ],
+            [
+              109.7323,
+              -7.7128
+            ],
+            [
+              109.7302,
+              -7.7128
+            ],
+            [
+              109.7302,
+              -7.7155
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "F",
+        "name": "Blok F: Permukiman Bagian Barat"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              109.7267,
+              -7.7155
+            ],
+            [
+              109.7302,
+              -7.7155
+            ],
+            [
+              109.7302,
+              -7.7096
+            ],
+            [
+              109.7267,
+              -7.7096
+            ],
+            [
+              109.7267,
+              -7.7155
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "G",
+        "name": "Blok G: Permukiman Bagian Utara Timur"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              109.7345,
+              -7.7128
+            ],
+            [
+              109.7383,
+              -7.7128
+            ],
+            [
+              109.7383,
+              -7.7096
+            ],
+            [
+              109.7345,
+              -7.7096
+            ],
+            [
+              109.7345,
+              -7.7128
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "H",
+        "name": "Blok H: Permukiman Bagian Selatan"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              109.7267,
+              -7.7187
+            ],
+            [
+              109.7325,
+              -7.7187
+            ],
+            [
+              109.7325,
+              -7.7155
+            ],
+            [
+              109.7267,
+              -7.7155
+            ],
+            [
+              109.7267,
+              -7.7187
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "I",
+        "name": "Blok I: Kawasan Tambahan Eksplorasi"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              109.7325,
+              -7.7187
+            ],
+            [
+              109.7383,
+              -7.7187
+            ],
+            [
+              109.7383,
+              -7.7128
+            ],
+            [
+              109.7352,
+              -7.7128
+            ],
+            [
+              109.7352,
+              -7.7155
+            ],
+            [
+              109.7325,
+              -7.7155
+            ],
+            [
+              109.7325,
+              -7.7187
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

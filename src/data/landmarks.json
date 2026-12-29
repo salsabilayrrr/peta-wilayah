@@ -1,0 +1,41 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          109.733734,
+          -7.714112
+        ]
+      },
+      "properties": {
+        "id": "PATOKAN-GEDUNG-RW06",
+        "name": "Gedung RW 06 (Patokan Timur/Tengah)",
+        "plus_code": "7PPM+9F5",
+        "dusun": "Dusun Kebejen",
+        "lat": -7.714112,
+        "lon": 109.733734
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          109.731266,
+          -7.714187
+        ]
+      },
+      "properties": {
+        "id": "PATOKAN-MUSHOLLA-RW06",
+        "name": "Musholla Al Hidayah RW 06 (Patokan Barat)",
+        "plus_code": "7PPJ+8GC",
+        "dusun": "RT 02 / RW 06",
+        "lat": -7.714187,
+        "lon": 109.731266
+      }
+    }
+  ]
+}
