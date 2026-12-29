@@ -16,12 +16,12 @@ import L from 'leaflet';
 import * as turf from '@turf/turf';
 import { STATUS_COLOR_MAP } from '../constants/mapConfig';
 import {
-  computeBuildingShadows,
-  computeRoofRidgeLines,
   getRoadDigitalStyle,
-  renderBuilding,
 } from '../utils/digitalMapRenderer';
+import BuildingRenderer from './renderers/BuildingRenderer';
 import GeomanControls from './GeomanControls';
+
+const svgBuildingRenderer = L.svg({ padding: 0.5 });
 
 const landmarkIcon = (type, label) => {
   if (type === 'mushola') {
@@ -57,19 +57,30 @@ function MapViewportController({
   focusTarget,
   activeBlockFeature,
   blocksData,
-  onZoomChange,
+  onViewportChange,
 }) {
   const map = useMap();
 
+  const emitViewport = React.useCallback(() => {
+    const b = map.getBounds();
+    const padLat = (b.getNorth() - b.getSouth()) * 0.15;
+    const padLon = (b.getEast() - b.getWest()) * 0.15;
+    onViewportChange(map.getZoom(), {
+      north: +(b.getNorth() + padLat).toFixed(5),
+      south: +(b.getSouth() - padLat).toFixed(5),
+      east: +(b.getEast() + padLon).toFixed(5),
+      west: +(b.getWest() - padLon).toFixed(5),
+    });
+  }, [map, onViewportChange]);
+
   useMapEvents({
-    zoomend: () => {
-      onZoomChange(map.getZoom());
-    },
+    zoomend: emitViewport,
+    moveend: emitViewport,
   });
 
   useEffect(() => {
-    onZoomChange(map.getZoom());
-  }, [map, onZoomChange]);
+    emitViewport();
+  }, [emitViewport]);
 
   useEffect(() => {
     if (focusTarget) {
@@ -113,6 +124,7 @@ export default function GisMap({
   activeBlock,
   selectedBuildingId,
   onSelectBuilding,
+  onDoubleClickBuilding,
   onUpdateBuildingGeometry,
   onDeleteBuilding,
   onCreateFeature,
@@ -122,17 +134,13 @@ export default function GisMap({
   filteredIdsSet,
 }) {
   const [currentZoom, setCurrentZoom] = useState(17);
+  const [viewportBounds, setViewportBounds] = useState(null);
   const center = [-7.71415, 109.7325];
 
-  const buildingShadows = useMemo(
-    () => (mapMode === 'denah' ? computeBuildingShadows(buildings) : null),
-    [buildings, mapMode]
-  );
-
-  const roofRidges = useMemo(
-    () => (mapMode === 'denah' ? computeRoofRidgeLines(buildings) : null),
-    [buildings, mapMode]
-  );
+  const handleViewportChange = React.useCallback((z, bounds) => {
+    setCurrentZoom(z);
+    setViewportBounds(bounds);
+  }, []);
 
   const buildingStyle = (feature) => {
     const id = feature.properties.id;
@@ -149,15 +157,6 @@ export default function GisMap({
         fillOpacity: 0,
         opacity: isVisible ? 1 : 0.1,
       };
-    }
-
-    if (mapMode === 'denah') {
-      return renderBuilding(feature, {
-        isSelected,
-        isVisible,
-        outlineColor,
-        isUnclear,
-      });
     }
 
     return {
@@ -205,29 +204,23 @@ export default function GisMap({
   };
 
   const getBuildingLabelText = (p) => {
-    const shortNum = (p.id || '').replace('RW06-', '');
+    const shortNum = p.nomor_rumah || (p.id || '').replace('RW06-', '');
     if (labelMode === 'number') return shortNum;
-    if (labelMode === 'owner') return p.nama_pemilik || '';
+    if (labelMode === 'owner') return p.nama_pemilik || shortNum;
     if (labelMode === 'both') {
-      return p.nama_pemilik && currentZoom >= 18.5
-        ? `${shortNum} • ${p.nama_pemilik}`
-        : shortNum;
+      return p.nama_pemilik ? `${shortNum} — ${p.nama_pemilik}` : shortNum;
     }
     return '';
   };
 
   const buildingsKey = useMemo(
-    () =>
-      `${mapMode}-${labelMode}-${Math.floor(currentZoom)}-${selectedBuildingId}-${buildings.length}-${filteredIdsSet.size}-${buildings
-        .map((b) => b.properties.status_verifikasi + b.properties.nama_pemilik + b.properties.jenis_bangunan)
-        .join('|')
-        .slice(0, 120)}`,
-    [mapMode, labelMode, currentZoom, selectedBuildingId, buildings, filteredIdsSet]
+    () => `${mapMode}-${buildings.length}`,
+    [mapMode, buildings.length]
   );
 
   return (
     <div
-      className={`relative w-full h-[640px] rounded-xl overflow-hidden border border-slate-300 shadow-xs print-full ${
+      className={`relative w-full h-[62vh] min-h-[420px] lg:h-[650px] rounded-xl overflow-hidden border border-slate-300 shadow-xs print-full ${
         mapMode === 'denah' ? 'bg-[#ECECE2]' : 'bg-slate-200'
       }`}
     >
@@ -287,6 +280,8 @@ export default function GisMap({
         zoom={17}
         maxZoom={21}
         minZoom={14}
+        preferCanvas={true}
+        doubleClickZoom={false}
         zoomControl={false}
         className="w-full h-full"
         style={{ background: mapMode === 'denah' ? '#ECECE2' : '#E2E8F0' }}
@@ -308,7 +303,7 @@ export default function GisMap({
           focusTarget={focusTarget}
           activeBlockFeature={activeBlock}
           blocksData={blocks}
-          onZoomChange={setCurrentZoom}
+          onViewportChange={handleViewportChange}
         />
 
         <GeomanControls
@@ -355,93 +350,92 @@ export default function GisMap({
                 }}
               />
             </Pane>
-
-            {buildingShadows && (
-              <Pane name="pane-shadows" style={{ zIndex: 340 }}>
-                <GeoJSON
-                  data={buildingShadows}
-                  style={{
-                    color: 'transparent',
-                    fillColor: '#334155',
-                    fillOpacity: 0.22,
-                  }}
-                />
-              </Pane>
-            )}
           </>
         )}
 
-        {/* Lapisan Blok Eksplorasi A-I */}
+        {/* Lapisan Blok Eksplorasi A-I (di bawah bangunan, tidak menghalangi klik) */}
         {showBlocks && (
-          <GeoJSON
-            key={`blocks-${activeBlock}`}
-            data={blocks}
-            style={(feature) => {
-              const isActive = activeBlock === feature.properties.id;
-              return {
-                color: isActive ? '#2563EB' : '#D97706',
-                weight: isActive ? 2.5 : 1.2,
-                dashArray: '6 4',
-                fillColor: isActive ? '#3B82F6' : 'transparent',
-                fillOpacity: isActive ? 0.08 : 0,
-              };
-            }}
-            onEachFeature={(feature, layer) => {
-              layer.bindTooltip(feature.properties.name, { sticky: true });
-            }}
-          />
+          <Pane name="pane-blocks" style={{ zIndex: 305, pointerEvents: 'none' }}>
+            <GeoJSON
+              key={`blocks-${activeBlock}`}
+              data={blocks}
+              interactive={false}
+              style={(feature) => {
+                const isActive = activeBlock === feature.properties.id;
+                return {
+                  color: isActive ? '#2563EB' : '#D97706',
+                  weight: isActive ? 2.5 : 1.2,
+                  dashArray: '6 4',
+                  fillColor: isActive ? '#3B82F6' : 'transparent',
+                  fillOpacity: isActive ? 0.08 : 0,
+                };
+              }}
+            />
+          </Pane>
         )}
 
         {/* Lapisan Polygon & Ilustrasi Bangunan */}
-        <Pane name="pane-buildings" style={{ zIndex: 350 }}>
-          <GeoJSON
-            key={buildingsKey}
-            data={{ type: 'FeatureCollection', features: buildings }}
-            style={buildingStyle}
-            onEachFeature={(feature, layer) => {
-              const p = feature.properties;
-              layer.on('click', () => onSelectBuilding(p.id));
-              layer.on('pm:edit', () => {
-                const updated = layer.toGeoJSON();
-                onUpdateBuildingGeometry(p.id, updated.geometry);
-              });
-              layer.on('pm:remove', () => {
-                onDeleteBuilding(p.id);
-              });
+        {mapMode === 'denah' ? (
+          <BuildingRenderer
+            buildings={buildings}
+            filteredIdsSet={filteredIdsSet}
+            selectedBuildingId={selectedBuildingId}
+            labelMode={labelMode}
+            currentZoom={currentZoom}
+            viewportBounds={viewportBounds}
+            onSelectBuilding={onSelectBuilding}
+            onDoubleClickBuilding={onDoubleClickBuilding}
+            onUpdateBuildingGeometry={onUpdateBuildingGeometry}
+            onDeleteBuilding={onDeleteBuilding}
+            showRoofDetails={true}
+            showShadow={true}
+          />
+        ) : (
+          <Pane name="pane-buildings" style={{ zIndex: 350 }}>
+            <GeoJSON
+              key={buildingsKey}
+              renderer={svgBuildingRenderer}
+              data={{ type: 'FeatureCollection', features: buildings }}
+              style={buildingStyle}
+              onEachFeature={(feature, layer) => {
+                const p = feature.properties;
+                layer.on('click', () => onSelectBuilding(p.id));
+                layer.on('dblclick', (e) => {
+                  L.DomEvent.stopPropagation(e);
+                  onDoubleClickBuilding(p.id);
+                });
+                layer.on('pm:edit', () => {
+                  const updated = layer.toGeoJSON();
+                  onUpdateBuildingGeometry(p.id, updated.geometry);
+                });
+                layer.on('pm:remove', () => {
+                  onDeleteBuilding(p.id);
+                });
 
-              if (shouldShowBuildingLabel(p)) {
-                const txt = getBuildingLabelText(p);
-                if (txt) {
-                  layer.bindTooltip(txt, {
+                if (shouldShowBuildingLabel(p)) {
+                  const txt = getBuildingLabelText(p);
+                  if (txt) {
+                    layer.bindTooltip(txt, {
+                      permanent: true,
+                      direction: 'center',
+                      className: 'house-label-tooltip',
+                    });
+                  }
+                } else if (p.nama_osm && currentZoom >= 16) {
+                  layer.bindTooltip(p.nama_osm, {
                     permanent: true,
-                    direction: 'center',
+                    direction: 'top',
+                    className: 'house-label-tooltip',
+                  });
+                } else {
+                  const shortNum = p.nomor_rumah || (p.id || '').replace('RW06-', '');
+                  const hoverText = p.nama_pemilik ? `${shortNum} — ${p.nama_pemilik}` : shortNum;
+                  layer.bindTooltip(hoverText, {
+                    permanent: false,
+                    sticky: true,
                     className: 'house-label-tooltip',
                   });
                 }
-              }
-
-              // Nama fasilitas umum / OSM yang sudah ada tetap tampil saat zoom >= 16
-              if (p.nama_osm && currentZoom >= 16 && !shouldShowBuildingLabel(p)) {
-                layer.bindTooltip(p.nama_osm, {
-                  permanent: true,
-                  direction: 'top',
-                  className: 'house-label-tooltip',
-                });
-              }
-            }}
-          />
-        </Pane>
-
-        {/* Garis Bubungan Atap (Roof Ridge Lines) pada Mode Denah Digital */}
-        {mapMode === 'denah' && roofRidges && (
-          <Pane name="pane-ridges" style={{ zIndex: 355, pointerEvents: 'none' }}>
-            <GeoJSON
-              key={`ridges-${buildings.length}`}
-              data={roofRidges}
-              style={{
-                color: '#3E2723',
-                weight: 1.4,
-                opacity: 0.72,
               }}
             />
           </Pane>

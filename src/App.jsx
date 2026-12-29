@@ -30,6 +30,7 @@ import {
 } from './utils/exportHelpers';
 import GisMap from './components/GisMap';
 import BuildingDrawer from './components/BuildingDrawer';
+import EditHouseModal from './components/EditHouseModal';
 
 const STORAGE_KEY = 'peta_rw06_kuwarisan_gis_v1';
 
@@ -78,6 +79,8 @@ export default function App() {
 
   const [drawTarget, setDrawTarget] = useState('building');
   const [selectedBuildingId, setSelectedBuildingId] = useState(null);
+  const [editingBuildingId, setEditingBuildingId] = useState(null);
+  const [toastMessage, setToastMessage] = useState('');
   const [focusTarget, setFocusTarget] = useState(null);
 
   useEffect(() => {
@@ -129,6 +132,11 @@ export default function App() {
     [buildings, selectedBuildingId]
   );
 
+  const editingBuilding = useMemo(
+    () => buildings.find((b) => b.properties.id === editingBuildingId) || null,
+    [buildings, editingBuildingId]
+  );
+
   const stats = useMemo(() => {
     const total = buildings.length;
     const verified = buildings.filter(
@@ -170,6 +178,14 @@ export default function App() {
           : f
       )
     );
+    setEditingBuildingId(null);
+    setToastMessage('Data rumah berhasil disimpan');
+    setTimeout(() => setToastMessage(''), 3000);
+  }, []);
+
+  const handleDoubleClickBuilding = useCallback((id) => {
+    setSelectedBuildingId(id);
+    setEditingBuildingId(id);
   }, []);
 
   const handleUpdateBuildingGeometry = useCallback((id, newGeometry) => {
@@ -538,6 +554,7 @@ export default function App() {
               activeBlock={activeBlock}
               selectedBuildingId={selectedBuildingId}
               onSelectBuilding={handleSelectBuilding}
+              onDoubleClickBuilding={handleDoubleClickBuilding}
               onUpdateBuildingGeometry={handleUpdateBuildingGeometry}
               onDeleteBuilding={handleDeleteBuilding}
               onCreateFeature={handleCreateFeature}
@@ -581,6 +598,19 @@ export default function App() {
           </p>
         </footer>
       </div>
+      {/* Modal Edit Informasi Rumah (Double Click) */}
+      <EditHouseModal
+        building={editingBuilding}
+        onClose={() => setEditingBuildingId(null)}
+        onSave={handleUpdateBuilding}
+      />
+
+      {/* Notifikasi Berhasil Simpan */}
+      {toastMessage && (
+        <div className="fixed bottom-5 left-1/2 z-[1100] -translate-x-1/2 rounded-full bg-emerald-700 px-5 py-2 text-xs font-bold text-white shadow-lg no-print">
+          ✓ {toastMessage}
+        </div>
+      )}
     </div>
   );
 }

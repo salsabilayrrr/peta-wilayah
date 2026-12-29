@@ -31,6 +31,13 @@ export const DUSUN_OPTIONS = [
   'Kuwarisan Lainnya',
 ];
 
+export const HOUSE_OCCUPANCY_STATUSES = [
+  'Belum diketahui',
+  'Dihuni',
+  'Kosong',
+  'Kontrakan',
+];
+
 export const BLOCK_LIST = [
   { id: 'A', name: 'Blok A: Sekitar Gedung RW 06' },
   { id: 'B', name: 'Blok B: Utara Gedung RW 06' },
