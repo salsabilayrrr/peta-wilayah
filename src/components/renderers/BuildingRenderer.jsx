@@ -153,62 +153,74 @@ export default function BuildingRenderer({
     });
   }, [getBaseStyle, buildingsById]);
 
-  // Pasang tooltip HANYA untuk bangunan yang berada di dalam viewport (maks 90 tooltip)
+  // Pasang tooltip: PRIORITASKAN bangunan yang sudah punya nama pemilik / nama OSM
   useEffect(() => {
     const group = geoJsonRef.current;
     if (!group) return;
 
-    let tooltipCount = 0;
-    const MAX_TOOLTIPS = 90;
-
+    const inViewLayers = [];
     group.eachLayer((layer) => {
       if (!layer.feature) return;
       const latest = buildingsById.get(layer.feature.properties.id);
       if (latest) {
         layer.feature = latest;
       }
-      const p = layer.feature.properties;
       if (layer.getTooltip()) {
         layer.unbindTooltip();
       }
+      if (isInsideBounds(layer.feature.properties, viewportBounds)) {
+        inViewLayers.push(layer);
+      }
+    });
 
-      const inView = isInsideBounds(p, viewportBounds);
-      if (!inView) return;
+    if (labelMode === 'none') return;
 
-      if (labelMode !== 'none' && currentZoom >= 18 && tooltipCount < MAX_TOOLTIPS) {
+    // 1. Selalu tampilkan bangunan yang sudah memiliki nama (nama_pemilik atau nama_osm) pada zoom >= 15.5
+    const namedLayers = inViewLayers.filter((l) => {
+      const p = l.feature.properties;
+      return Boolean((p.nama_pemilik && p.nama_pemilik.trim()) || (p.nama_osm && p.nama_osm.trim()));
+    });
+
+    if (currentZoom >= 15.5) {
+      for (const layer of namedLayers) {
+        const p = layer.feature.properties;
         const shortNum = p.nomor_rumah || (p.id || '').replace('RW06-', '');
-        let text = '';
-        if (labelMode === 'number') text = shortNum;
-        else if (labelMode === 'owner') text = p.nama_pemilik || shortNum;
-        else if (labelMode === 'both') {
-          text = p.nama_pemilik ? `${shortNum} — ${p.nama_pemilik}` : shortNum;
+        const ownerOrOsm = (p.nama_pemilik && p.nama_pemilik.trim()) || p.nama_osm;
+        const text =
+          labelMode === 'number'
+            ? shortNum
+            : labelMode === 'owner'
+            ? ownerOrOsm
+            : `${shortNum} — ${ownerOrOsm}`;
+        layer.bindTooltip(text, {
+          permanent: true,
+          direction: 'center',
+          className: 'house-label-tooltip',
+        });
+      }
+    }
+
+    // 2. Bangunan tanpa nama: tampilkan nomor rumah saat zoom >= 18 (maks 70)
+    if (currentZoom >= 18 && labelMode !== 'owner') {
+      let numCount = 0;
+      for (const layer of inViewLayers) {
+        if (numCount >= 70) break;
+        const p = layer.feature.properties;
+        if ((p.nama_pemilik && p.nama_pemilik.trim()) || (p.nama_osm && p.nama_osm.trim())) {
+          continue;
         }
-        if (text) {
-          tooltipCount += 1;
-          layer.bindTooltip(text, {
+        const shortNum = p.nomor_rumah || (p.id || '').replace('RW06-', '');
+        if (shortNum) {
+          numCount += 1;
+          layer.bindTooltip(shortNum, {
             permanent: true,
             direction: 'center',
             className: 'house-label-tooltip',
           });
         }
-      } else if (p.nama_osm && currentZoom >= 16 && tooltipCount < MAX_TOOLTIPS) {
-        tooltipCount += 1;
-        layer.bindTooltip(p.nama_osm, {
-          permanent: true,
-          direction: 'top',
-          className: 'house-label-tooltip',
-        });
-      } else {
-        const shortNum = p.nomor_rumah || (p.id || '').replace('RW06-', '');
-        const hoverText = p.nama_pemilik ? `${shortNum} — ${p.nama_pemilik}` : shortNum;
-        layer.bindTooltip(hoverText, {
-          permanent: false,
-          sticky: true,
-          className: 'house-label-tooltip',
-        });
       }
-    });
-  }, [labelMode, currentZoom, viewportBounds, buildings]);
+    }
+  }, [labelMode, currentZoom, viewportBounds, buildingsById]);
 
   const showDetailedFacets =
     showRoofDetails && roofDetails && currentZoom >= 16.5 && visibleInViewport.length > 0;
@@ -236,21 +248,16 @@ export default function BuildingRenderer({
           ref={geoJsonRef}
           key={`b-${buildings.length}`}
           renderer={svgBuildingRenderer}
+          pmIgnore={true}
           data={{ type: 'FeatureCollection', features: buildings }}
           style={getBaseStyle}
           onEachFeature={(feature, layer) => {
             const p = feature.properties;
+            layer.options.pmIgnore = true;
             layer.on('click', () => handleLayerClick(p.id));
             layer.on('dblclick', (e) => {
               L.DomEvent.stopPropagation(e);
               onDoubleClickBuilding(p.id);
-            });
-            layer.on('pm:edit', () => {
-              const updated = layer.toGeoJSON();
-              onUpdateBuildingGeometry(p.id, updated.geometry);
-            });
-            layer.on('pm:remove', () => {
-              onDeleteBuilding(p.id);
             });
           }}
         />
@@ -298,16 +305,24 @@ export default function BuildingRenderer({
       )}
 
       {selectedFeature && (
-        <Pane name="pane-selected" style={{ zIndex: 360, pointerEvents: 'none' }}>
+        <Pane name="pane-selected" style={{ zIndex: 360 }}>
           <GeoJSON
             key={`sel-${selectedBuildingId}`}
             data={selectedFeature}
-            onEachFeature={disableHitTest}
             style={{
               color: '#1D4ED8',
               weight: 3.5,
               fillColor: '#3B82F6',
               fillOpacity: 0.25,
+            }}
+            onEachFeature={(feature, layer) => {
+              layer.on('pm:edit', () => {
+                const updated = layer.toGeoJSON();
+                onUpdateBuildingGeometry(feature.properties.id, updated.geometry);
+              });
+              layer.on('pm:remove', () => {
+                onDeleteBuilding(feature.properties.id);
+              });
             }}
           />
         </Pane>

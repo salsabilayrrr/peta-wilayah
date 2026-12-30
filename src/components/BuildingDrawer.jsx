@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Check,
   MapPin,
+  Pencil,
   Trash2,
   X,
 } from 'lucide-react';
@@ -27,12 +28,15 @@ export default function BuildingDrawer({
   onChangeBlock,
 }) {
   const [form, setForm] = useState(null);
+  const [isEditing, setIsEditing] = useState(false);
 
   useEffect(() => {
     if (selectedBuilding) {
       setForm({ ...selectedBuilding.properties });
+      setIsEditing(false);
     } else {
       setForm(null);
+      setIsEditing(false);
     }
   }, [selectedBuilding]);
 
@@ -84,6 +88,7 @@ export default function BuildingDrawer({
     e.preventDefault();
     if (!form) return;
     onUpdateBuilding(form.id, form);
+    setIsEditing(false);
   };
 
   return (
@@ -143,177 +148,256 @@ export default function BuildingDrawer({
         </div>
       </div>
 
-      {/* Form Edit Bangunan Terpilih */}
+      {/* Detail / Form Edit Bangunan Terpilih */}
       {form ? (
-        <form
-          onSubmit={handleSave}
-          className="rounded-xl border border-blue-300 bg-white p-3.5 shadow-sm space-y-2.5 text-xs"
-        >
-          <div className="flex items-start justify-between border-b border-slate-200 pb-2">
-            <div>
-              <p className="font-bold text-blue-700">{form.id}</p>
-              <p className="text-[11px] text-slate-500">
-                {form.sumber_data} • Luas ±{selectedAreaSqm ?? '-'} m²
-              </p>
+        isEditing ? (
+          <form
+            onSubmit={handleSave}
+            className="rounded-xl border border-blue-300 bg-white p-3.5 shadow-sm space-y-2.5 text-xs"
+          >
+            <div className="flex items-start justify-between border-b border-slate-200 pb-2">
+              <div>
+                <p className="font-bold text-blue-700">{form.id} (Sedang Diedit)</p>
+                <p className="text-[11px] text-slate-500">
+                  {form.sumber_data} • Luas ±{selectedAreaSqm ?? '-'} m²
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectBuilding(null)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => onSelectBuilding(null)}
-              className="rounded p-1 text-slate-400 hover:bg-slate-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
 
-          <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">
+                  Nama Pemilik
+                </label>
+                <input
+                  type="text"
+                  value={form.nama_pemilik || ''}
+                  onChange={(e) => setForm({ ...form, nama_pemilik: e.target.value })}
+                  placeholder="Isi nama pemilik..."
+                  className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">
+                  Nama Penghuni
+                </label>
+                <input
+                  type="text"
+                  value={form.nama_penghuni || ''}
+                  onChange={(e) => setForm({ ...form, nama_penghuni: e.target.value })}
+                  placeholder="Jika berbeda..."
+                  className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">RT</label>
+                <input
+                  type="text"
+                  value={form.rt || ''}
+                  onChange={(e) => setForm({ ...form, rt: e.target.value })}
+                  placeholder="02"
+                  className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">RW</label>
+                <input
+                  type="text"
+                  value={form.rw || '06'}
+                  onChange={(e) => setForm({ ...form, rw: e.target.value })}
+                  className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">Blok</label>
+                <select
+                  value={form.blok || 'A'}
+                  onChange={(e) => setForm({ ...form, blok: e.target.value })}
+                  className="w-full rounded-md border border-slate-300 px-1.5 py-1 text-xs"
+                >
+                  {BLOCK_LIST.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.id}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">Dusun</label>
+                <select
+                  value={form.dusun || ''}
+                  onChange={(e) => setForm({ ...form, dusun: e.target.value })}
+                  className="w-full rounded-md border border-slate-300 px-1.5 py-1 text-xs"
+                >
+                  <option value="">Belum diisi</option>
+                  {DUSUN_OPTIONS.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-0.5">
+                  Jenis Bangunan
+                </label>
+                <select
+                  value={form.jenis_bangunan || 'Belum diketahui'}
+                  onChange={(e) => setForm({ ...form, jenis_bangunan: e.target.value })}
+                  className="w-full rounded-md border border-slate-300 px-1.5 py-1 text-xs"
+                >
+                  {BUILDING_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
             <div>
               <label className="block font-semibold text-slate-700 mb-0.5">
-                Nama Pemilik
+                Status Verifikasi Wilayah &amp; Bangunan
+              </label>
+              <select
+                value={form.status_verifikasi || 'Belum diperiksa'}
+                onChange={(e) => setForm({ ...form, status_verifikasi: e.target.value })}
+                className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold"
+              >
+                {VERIFICATION_STATUSES.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.value}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-0.5">
+                Keterangan Tambahan
               </label>
               <input
                 type="text"
-                value={form.nama_pemilik || ''}
-                onChange={(e) => setForm({ ...form, nama_pemilik: e.target.value })}
-                placeholder="Isi nama pemilik..."
-                className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-700 mb-0.5">
-                Nama Penghuni
-              </label>
-              <input
-                type="text"
-                value={form.nama_penghuni || ''}
-                onChange={(e) => setForm({ ...form, nama_penghuni: e.target.value })}
-                placeholder="Jika berbeda..."
-                className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <label className="block font-semibold text-slate-700 mb-0.5">RT</label>
-              <input
-                type="text"
-                value={form.rt || ''}
-                onChange={(e) => setForm({ ...form, rt: e.target.value })}
-                placeholder="02"
+                value={form.keterangan || ''}
+                onChange={(e) => setForm({ ...form, keterangan: e.target.value })}
                 className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
               />
             </div>
-            <div>
-              <label className="block font-semibold text-slate-700 mb-0.5">RW</label>
-              <input
-                type="text"
-                value={form.rw || '06'}
-                onChange={(e) => setForm({ ...form, rw: e.target.value })}
-                className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-700 mb-0.5">Blok</label>
-              <select
-                value={form.blok || 'A'}
-                onChange={(e) => setForm({ ...form, blok: e.target.value })}
-                className="w-full rounded-md border border-slate-300 px-1.5 py-1 text-xs"
+
+            <p className="flex items-center gap-1 text-[10.5px] text-slate-500">
+              <MapPin className="h-3 w-3" />
+              Koordinat: {form.lat}, {form.lon}
+            </p>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setForm({ ...selectedBuilding.properties });
+                  setIsEditing(false);
+                }}
+                className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-600 hover:bg-slate-100"
               >
-                {BLOCK_LIST.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.id}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block font-semibold text-slate-700 mb-0.5">Dusun</label>
-              <select
-                value={form.dusun || ''}
-                onChange={(e) => setForm({ ...form, dusun: e.target.value })}
-                className="w-full rounded-md border border-slate-300 px-1.5 py-1 text-xs"
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700"
               >
-                <option value="">Belum diisi</option>
-                {DUSUN_OPTIONS.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
+                <Check className="h-3.5 w-3.5" />
+                Simpan Perubahan
+              </button>
             </div>
-            <div>
-              <label className="block font-semibold text-slate-700 mb-0.5">
-                Jenis Bangunan
-              </label>
-              <select
-                value={form.jenis_bangunan || 'Belum diketahui'}
-                onChange={(e) => setForm({ ...form, jenis_bangunan: e.target.value })}
-                className="w-full rounded-md border border-slate-300 px-1.5 py-1 text-xs"
+          </form>
+        ) : (
+          <div className="rounded-xl border border-slate-300 bg-white p-3.5 shadow-sm space-y-2.5 text-xs">
+            <div className="flex items-start justify-between border-b border-slate-200 pb-2">
+              <div>
+                <p className="font-bold text-slate-900">{form.id}</p>
+                <p className="text-[11px] text-slate-500">
+                  {form.sumber_data} • Luas ±{selectedAreaSqm ?? '-'} m²
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectBuilding(null)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100"
               >
-                {BUILDING_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <dl className="space-y-1.5">
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-500">Nama Pemilik</dt>
+                <dd className="text-right font-bold text-slate-900">
+                  {form.nama_pemilik || <span className="italic font-normal text-slate-400">Belum diisi</span>}
+                </dd>
+              </div>
+              {form.nama_penghuni && (
+                <div className="flex justify-between gap-2">
+                  <dt className="text-slate-500">Penghuni</dt>
+                  <dd className="text-right font-medium text-slate-800">{form.nama_penghuni}</dd>
+                </div>
+              )}
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-500">RT / RW / Blok</dt>
+                <dd className="text-right font-medium text-slate-800">
+                  RT {form.rt || '-'} / RW {form.rw || '06'} • Blok {form.blok}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-500">Dusun</dt>
+                <dd className="text-right font-medium text-slate-800">{form.dusun || '-'}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-500">Jenis</dt>
+                <dd className="text-right font-medium text-slate-800">{form.jenis_bangunan}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-slate-500">Status</dt>
+                <dd className="text-right font-bold text-slate-800">{form.status_verifikasi}</dd>
+              </div>
+              {form.keterangan && (
+                <div className="rounded-md bg-slate-50 p-2 text-[11px] text-slate-600">
+                  {form.keterangan}
+                </div>
+              )}
+            </dl>
+
+            <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+              <button
+                type="button"
+                onClick={() => onDeleteBuilding(form.id)}
+                className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 font-semibold text-red-700 hover:bg-red-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Hapus
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsEditing(true)}
+                className="inline-flex items-center gap-1 rounded-md border border-blue-300 bg-blue-50 px-3 py-1.5 font-semibold text-blue-700 hover:bg-blue-100"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Edit Data
+              </button>
             </div>
           </div>
-
-          <div>
-            <label className="block font-semibold text-slate-700 mb-0.5">
-              Status Verifikasi Wilayah &amp; Bangunan
-            </label>
-            <select
-              value={form.status_verifikasi || 'Belum diperiksa'}
-              onChange={(e) => setForm({ ...form, status_verifikasi: e.target.value })}
-              className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold"
-            >
-              {VERIFICATION_STATUSES.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.value}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-semibold text-slate-700 mb-0.5">
-              Keterangan Tambahan
-            </label>
-            <input
-              type="text"
-              value={form.keterangan || ''}
-              onChange={(e) => setForm({ ...form, keterangan: e.target.value })}
-              className="w-full rounded-md border border-slate-300 px-2 py-1 text-xs"
-            />
-          </div>
-
-          <p className="flex items-center gap-1 text-[10.5px] text-slate-500">
-            <MapPin className="h-3 w-3" />
-            Koordinat: {form.lat}, {form.lon}
-          </p>
-
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => onDeleteBuilding(form.id)}
-              className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 font-semibold text-red-700 hover:bg-red-100"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Hapus
-            </button>
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700"
-            >
-              <Check className="h-3.5 w-3.5" />
-              Simpan Perubahan
-            </button>
-          </div>
-        </form>
+        )
       ) : (
         /* Daftar Bangunan pada Filter/Blok Aktif */
         <div className="flex flex-col rounded-xl border border-slate-300 bg-white p-3 shadow-xs h-[430px]">
@@ -324,7 +408,13 @@ export default function BuildingDrawer({
             <span className="text-[11px] text-slate-500">Klik untuk zoom</span>
           </div>
           <div className="mt-2 flex-1 space-y-1.5 overflow-y-auto pr-1">
-            {filteredBuildings.slice(0, 150).map((f) => {
+            {filteredBuildings.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center p-4 text-center text-xs text-slate-500">
+                <p className="font-semibold text-slate-700">Tidak ada bangunan yang cocok</p>
+                <p className="mt-1">Ubah kata kunci pencarian atau reset filter di atas.</p>
+              </div>
+            ) : (
+              filteredBuildings.slice(0, 150).map((f) => {
               const p = f.properties;
               const dotColor = STATUS_COLOR_MAP[p.status_verifikasi] || '#64748B';
               return (
@@ -359,7 +449,8 @@ export default function BuildingDrawer({
                   </p>
                 </button>
               );
-            })}
+            })
+            )}
             {filteredBuildings.length > 150 && (
               <p className="py-2 text-center text-[11px] text-slate-500">
                 Menampilkan 150 teratas. Gunakan filter Blok atau pencarian untuk mempersempit.

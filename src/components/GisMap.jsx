@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   MapContainer,
   TileLayer,
@@ -135,7 +135,102 @@ export default function GisMap({
 }) {
   const [currentZoom, setCurrentZoom] = useState(17);
   const [viewportBounds, setViewportBounds] = useState(null);
+  const satGeoJsonRef = useRef(null);
+  const lastSatClickRef = useRef({ id: null, time: 0 });
   const center = [-7.71415, 109.7325];
+
+  const handleSatLayerClick = React.useCallback(
+    (id) => {
+      const now = Date.now();
+      if (lastSatClickRef.current.id === id && now - lastSatClickRef.current.time < 400) {
+        lastSatClickRef.current = { id: null, time: 0 };
+        onDoubleClickBuilding(id);
+      } else {
+        lastSatClickRef.current = { id, time: now };
+        onSelectBuilding(id);
+      }
+    },
+    [onSelectBuilding, onDoubleClickBuilding]
+  );
+
+  const selectedSatFeature = useMemo(
+    () => (mapMode !== 'denah' ? buildings.find((b) => b.properties.id === selectedBuildingId) || null : null),
+    [mapMode, buildings, selectedBuildingId]
+  );
+
+  const buildingsById = useMemo(
+    () => new Map(buildings.map((b) => [b.properties.id, b])),
+    [buildings]
+  );
+
+  // Sinkronkan style & label pada mode Satelit + Outline (prioritaskan yang sudah bernama)
+  useEffect(() => {
+    if (mapMode === 'denah') return;
+    const group = satGeoJsonRef.current;
+    if (!group) return;
+
+    const inViewLayers = [];
+    group.eachLayer((layer) => {
+      if (!layer.feature) return;
+      const latest = buildingsById.get(layer.feature.properties.id);
+      if (latest) layer.feature = latest;
+      const p = layer.feature.properties;
+      layer.setStyle(buildingStyle(layer.feature));
+
+      if (layer.getTooltip()) layer.unbindTooltip();
+      if (mapMode === 'satellite') return;
+
+      const inView =
+        !viewportBounds ||
+        (p.lat >= viewportBounds.south &&
+          p.lat <= viewportBounds.north &&
+          p.lon >= viewportBounds.west &&
+          p.lon <= viewportBounds.east);
+      if (inView) inViewLayers.push(layer);
+    });
+
+    if (mapMode === 'satellite' || labelMode === 'none') return;
+
+    if (currentZoom >= 15.5) {
+      for (const layer of inViewLayers) {
+        const p = layer.feature.properties;
+        const ownerOrOsm = (p.nama_pemilik && p.nama_pemilik.trim()) || p.nama_osm;
+        if (!ownerOrOsm) continue;
+        const shortNum = p.nomor_rumah || (p.id || '').replace('RW06-', '');
+        const text =
+          labelMode === 'number'
+            ? shortNum
+            : labelMode === 'owner'
+            ? ownerOrOsm
+            : `${shortNum} — ${ownerOrOsm}`;
+        layer.bindTooltip(text, {
+          permanent: true,
+          direction: 'center',
+          className: 'house-label-tooltip',
+        });
+      }
+    }
+
+    if (currentZoom >= 18 && labelMode !== 'owner') {
+      let numCount = 0;
+      for (const layer of inViewLayers) {
+        if (numCount >= 70) break;
+        const p = layer.feature.properties;
+        if ((p.nama_pemilik && p.nama_pemilik.trim()) || (p.nama_osm && p.nama_osm.trim())) {
+          continue;
+        }
+        const shortNum = p.nomor_rumah || (p.id || '').replace('RW06-', '');
+        if (shortNum) {
+          numCount += 1;
+          layer.bindTooltip(shortNum, {
+            permanent: true,
+            direction: 'center',
+            className: 'house-label-tooltip',
+          });
+        }
+      }
+    }
+  }, [mapMode, buildingsById, labelMode, currentZoom, viewportBounds, selectedBuildingId, filteredIdsSet]);
 
   const handleViewportChange = React.useCallback((z, bounds) => {
     setCurrentZoom(z);
@@ -391,54 +486,51 @@ export default function GisMap({
             showShadow={true}
           />
         ) : (
-          <Pane name="pane-buildings" style={{ zIndex: 350 }}>
-            <GeoJSON
-              key={buildingsKey}
-              renderer={svgBuildingRenderer}
-              data={{ type: 'FeatureCollection', features: buildings }}
-              style={buildingStyle}
-              onEachFeature={(feature, layer) => {
-                const p = feature.properties;
-                layer.on('click', () => onSelectBuilding(p.id));
-                layer.on('dblclick', (e) => {
-                  L.DomEvent.stopPropagation(e);
-                  onDoubleClickBuilding(p.id);
-                });
-                layer.on('pm:edit', () => {
-                  const updated = layer.toGeoJSON();
-                  onUpdateBuildingGeometry(p.id, updated.geometry);
-                });
-                layer.on('pm:remove', () => {
-                  onDeleteBuilding(p.id);
-                });
+          <>
+            <Pane name="pane-buildings" style={{ zIndex: 350 }}>
+              <GeoJSON
+                ref={satGeoJsonRef}
+                key={buildingsKey}
+                renderer={svgBuildingRenderer}
+                pmIgnore={true}
+                data={{ type: 'FeatureCollection', features: buildings }}
+                style={buildingStyle}
+                onEachFeature={(feature, layer) => {
+                  const p = feature.properties;
+                  layer.options.pmIgnore = true;
+                  layer.on('click', () => handleSatLayerClick(p.id));
+                  layer.on('dblclick', (e) => {
+                    L.DomEvent.stopPropagation(e);
+                    onDoubleClickBuilding(p.id);
+                  });
+                }}
+              />
+            </Pane>
 
-                if (shouldShowBuildingLabel(p)) {
-                  const txt = getBuildingLabelText(p);
-                  if (txt) {
-                    layer.bindTooltip(txt, {
-                      permanent: true,
-                      direction: 'center',
-                      className: 'house-label-tooltip',
+            {selectedSatFeature && (
+              <Pane name="pane-selected-sat" style={{ zIndex: 360 }}>
+                <GeoJSON
+                  key={`sel-sat-${selectedBuildingId}`}
+                  data={selectedSatFeature}
+                  style={{
+                    color: '#38BDF8',
+                    weight: 3.5,
+                    fillColor: '#38BDF8',
+                    fillOpacity: 0.28,
+                  }}
+                  onEachFeature={(feature, layer) => {
+                    layer.on('pm:edit', () => {
+                      const updated = layer.toGeoJSON();
+                      onUpdateBuildingGeometry(feature.properties.id, updated.geometry);
                     });
-                  }
-                } else if (p.nama_osm && currentZoom >= 16) {
-                  layer.bindTooltip(p.nama_osm, {
-                    permanent: true,
-                    direction: 'top',
-                    className: 'house-label-tooltip',
-                  });
-                } else {
-                  const shortNum = p.nomor_rumah || (p.id || '').replace('RW06-', '');
-                  const hoverText = p.nama_pemilik ? `${shortNum} — ${p.nama_pemilik}` : shortNum;
-                  layer.bindTooltip(hoverText, {
-                    permanent: false,
-                    sticky: true,
-                    className: 'house-label-tooltip',
-                  });
-                }
-              }}
-            />
-          </Pane>
+                    layer.on('pm:remove', () => {
+                      onDeleteBuilding(feature.properties.id);
+                    });
+                  }}
+                />
+              </Pane>
+            )}
+          </>
         )}
 
         {/* Lapisan Anotasi Manual (Area Tertutup Pohon, Batas RW, Batas Blok, Pin) */}
@@ -482,9 +574,25 @@ export default function GisMap({
                 fillOpacity: kind === 'tree_cover' ? 0.25 : 0,
               }}
               onEachFeature={(f, l) => {
-                l.bindPopup(
-                  `<div class="text-xs"><strong>${f.properties?.label || kind}</strong></div>`
-                );
+                const annId = f.properties?.id;
+                const container = document.createElement('div');
+                container.className = 'text-xs space-y-1.5';
+                const title = document.createElement('p');
+                title.className = 'font-bold text-slate-900';
+                title.textContent = f.properties?.label || kind;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'rounded bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700';
+                btn.textContent = 'Hapus Garis / Area Ini';
+                btn.onclick = () => {
+                  if (annId) onDeleteAnnotation(annId);
+                };
+                container.appendChild(title);
+                container.appendChild(btn);
+                l.bindPopup(container);
+                l.on('pm:remove', () => {
+                  if (annId) onDeleteAnnotation(annId);
+                });
               }}
             />
           );

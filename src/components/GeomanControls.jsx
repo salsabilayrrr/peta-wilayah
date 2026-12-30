@@ -18,6 +18,11 @@ export default function GeomanControls({
   useEffect(() => {
     if (!map || !map.pm) return;
 
+    map.pm.setGlobalOptions({
+      snappable: false,
+      allowSelfIntersection: true,
+    });
+
     map.pm.addControls({
       position: 'topleft',
       drawCircle: false,

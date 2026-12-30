@@ -533,6 +533,22 @@ export default function App() {
                 </option>
               ))}
             </select>
+
+            {(searchQuery || rtFilter !== 'ALL' || dusunFilter !== 'ALL' || statusFilter !== 'ALL' || activeBlock !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setRtFilter('ALL');
+                  setDusunFilter('ALL');
+                  setStatusFilter('ALL');
+                  setActiveBlock('ALL');
+                }}
+                className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 font-semibold text-amber-800 hover:bg-amber-100"
+              >
+                Reset Filter ({filteredBuildings.length})
+              </button>
+            )}
           </div>
         </div>
 
